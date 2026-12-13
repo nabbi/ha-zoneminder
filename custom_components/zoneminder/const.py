@@ -44,6 +44,10 @@ DEFAULT_COMMAND_OFF = "Monitor"
 
 SERVICE_PTZ = "ptz"
 SERVICE_PTZ_PRESET = "ptz_preset"
+ATTR_COMMAND = "command"
 ATTR_DIRECTION = "direction"
 ATTR_PRESET = "preset"
 SUPPORT_PTZ = 4  # Custom feature bit for PTZ-capable cameras
+
+# Where the media proxy (http.py) is served.
+PROXY_URL_BASE = "/api/zoneminder"

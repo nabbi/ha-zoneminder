@@ -18,7 +18,7 @@ ptz:
       domain: camera
   fields:
     direction:
-      required: true
+      required: false
       example: "right"
       selector:
         select:
@@ -31,6 +31,38 @@ ptz:
             - "up_right"
             - "down_left"
             - "down_right"
+    command:
+      required: false
+      example: "stop"
+      selector:
+        select:
+          options:
+            - "up"
+            - "down"
+            - "left"
+            - "right"
+            - "up-left"
+            - "up-right"
+            - "down-left"
+            - "down-right"
+            - "stop"
+            - "zoom-in"
+            - "zoom-out"
+            - "zoom-stop"
+            - "focus-near"
+            - "focus-far"
+            - "focus-auto"
+            - "focus-stop"
+            - "home"
+            - "preset"
+    preset:
+      required: false
+      example: "1"
+      selector:
+        number:
+          min: 1
+          max: 255
+          mode: box
 
 ptz_preset:
   target:

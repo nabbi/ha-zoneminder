@@ -17,3 +17,6 @@ class ZmEntryData:
     coordinator: ZmDataUpdateCoordinator
     monitors: list[Monitor]
     host_name: str
+    # Authorises media proxy URLs (http.py); new on every setup, so a leaked URL
+    # stops working at the next restart.
+    proxy_secret: str = ""

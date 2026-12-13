@@ -35,8 +35,11 @@ from .const import (
 )
 from .coordinator import ZmDataUpdateCoordinator
 from .device import server_device_info
+from .frontend import async_register_card
+from .http import async_register_proxy, generate_proxy_secret
 from .models import ZmEntryData
 from .services import async_setup_services
+from .websocket_api import async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -136,6 +139,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator=coordinator,
         monitors=monitors,
         host_name=host_name,
+        proxy_secret=generate_proxy_secret(),
     )
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = entry_data
@@ -144,6 +148,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     host_map[host_name] = entry.entry_id
 
     async_setup_services(hass)
+    async_register_proxy(hass)
+    async_setup_websocket(hass)
+    await async_register_card(hass)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

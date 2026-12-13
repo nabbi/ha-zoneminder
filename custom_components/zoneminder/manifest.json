@@ -1,8 +1,15 @@
 {
   "domain": "zoneminder",
   "name": "ZoneMinder",
+  "after_dependencies": [
+    "frontend",
+    "stream"
+  ],
   "version": "0.2.0",
   "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
   "codeowners": [
     "@nabbi"
   ],

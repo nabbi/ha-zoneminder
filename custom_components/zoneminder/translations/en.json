@@ -74,7 +74,7 @@
   "issues": {
     "yaml_import": {
       "title": "ZoneMinder YAML configuration imported",
-      "description": "Your ZoneMinder YAML configuration for `{host}` has been automatically imported into a config entry.\n\nConnection settings (host, credentials, SSL) were imported directly. However, platform-level options from `sensor:` and `switch:` YAML blocks (such as `monitored_conditions`, `command_on`, and `command_off`) cannot be imported automatically and have been set to their defaults. Please review the integration options in **Settings \u2192 Devices & Services \u2192 ZoneMinder \u2192 Configure** and adjust as needed.\n\nYou can now safely remove all ZoneMinder YAML from your `configuration.yaml`:\n- The `zoneminder:` top-level block\n- Any `sensor:`, `switch:`, or `camera:` platform entries for `zoneminder`"
+      "description": "Your ZoneMinder YAML configuration for `{host}` has been automatically imported into a config entry.\n\nConnection settings (host, credentials, SSL) were imported directly. However, platform-level options from `sensor:` and `switch:` YAML blocks (such as `monitored_conditions`, `command_on`, and `command_off`) cannot be imported automatically and have been set to their defaults. Please review the integration options in **Settings → Devices & Services → ZoneMinder → Configure** and adjust as needed.\n\nYou can now safely remove all ZoneMinder YAML from your `configuration.yaml`:\n- The `zoneminder:` top-level block\n- Any `sensor:`, `switch:`, or `camera:` platform entries for `zoneminder`"
     }
   },
   "services": {
@@ -91,6 +91,34 @@
         }
       },
       "name": "Set run state"
+    },
+    "ptz": {
+      "name": "PTZ control",
+      "description": "Moves a ZoneMinder PTZ camera: a direction, or a command such as stop, zoom, focus, home or preset. Give direction or command.",
+      "fields": {
+        "direction": {
+          "name": "Direction",
+          "description": "The direction to move the camera. Use command instead for anything else."
+        },
+        "command": {
+          "name": "Command",
+          "description": "Any PTZ command: a move (up, down-left, ...), stop, zoom-in, zoom-out, zoom-stop, focus-near, focus-far, focus-auto, focus-stop, home or preset."
+        },
+        "preset": {
+          "name": "Preset",
+          "description": "The preset number, with the preset command."
+        }
+      }
+    },
+    "ptz_preset": {
+      "name": "PTZ preset",
+      "description": "Moves a ZoneMinder PTZ camera to a preset position (0 = home).",
+      "fields": {
+        "preset": {
+          "name": "Preset",
+          "description": "Preset number (0 for home, 1-99 for saved positions)."
+        }
+      }
     }
   },
   "selector": {
@@ -99,6 +127,13 @@
         "auto": "Auto",
         "v2": "API v2 (ZoneMinder web)",
         "v3": "API v3 (zm-api)"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "motion": {
+        "name": "Motion"
       }
     }
   }

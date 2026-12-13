@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 try:
     import probatio as vol
@@ -10,18 +11,21 @@ except ImportError:  # Home Assistant before 2026.9 validates with voluptuous
     import voluptuous as vol  # type: ignore[no-redef]
 from aiohttp import web
 from aiozoneminder import Monitor, ZMError, ZoneMinderClient, ZoneMinderLegacyClient
+from aiozoneminder.const import PTZ_COMMANDS
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.components.mjpeg import MjpegCamera, filter_urllib3_logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
+    ATTR_COMMAND,
     ATTR_DIRECTION,
     ATTR_PRESET,
     DEFAULT_VERIFY_SSL,
@@ -32,6 +36,7 @@ from .const import (
 )
 from .coordinator import ZmDataUpdateCoordinator
 from .device import monitor_device_info
+from .http import async_proxy_url
 from .models import ZmEntryData
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,7 +92,18 @@ async def async_setup_entry(
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
         SERVICE_PTZ,
-        {vol.Required(ATTR_DIRECTION): vol.In(PTZ_DIRECTIONS)},
+        vol.All(
+            cv.make_entity_service_schema(
+                {
+                    # direction is the original field; command adds stop, zoom,
+                    # focus and home, which the card's PTZ pad needs.
+                    vol.Exclusive(ATTR_DIRECTION, "ptz"): vol.In(PTZ_DIRECTIONS),
+                    vol.Exclusive(ATTR_COMMAND, "ptz"): vol.In(PTZ_COMMANDS),
+                    vol.Optional(ATTR_PRESET): vol.All(vol.Coerce(int), vol.Range(min=1, max=255)),
+                }
+            ),
+            cv.has_at_least_one_key(ATTR_DIRECTION, ATTR_COMMAND),
+        ),
         "async_perform_ptz",
         required_features=[SUPPORT_PTZ],
     )
@@ -128,8 +144,14 @@ class ZoneMinderCamera(CoordinatorEntity[ZmDataUpdateCoordinator], MjpegCamera):
         )
         self._monitor = monitor
         self._attr_unique_id = f"{host_name}_{monitor.id}"
+        features = CameraEntityFeature(0)
         if monitor.controllable:
-            self._attr_supported_features = CameraEntityFeature(SUPPORT_PTZ)
+            features |= CameraEntityFeature(SUPPORT_PTZ)
+        if not isinstance(coordinator.zm_client, ZoneMinderLegacyClient):
+            # API v3 has no MJPEG; Home Assistant's stream component plays its
+            # signed RTSP or HLS instead (stream_source).
+            features |= CameraEntityFeature.STREAM
+        self._attr_supported_features = features
         self._attr_device_info = monitor_device_info(
             host_name, monitor, coordinator.server_device_id
         )
@@ -139,9 +161,35 @@ class ZoneMinderCamera(CoordinatorEntity[ZmDataUpdateCoordinator], MjpegCamera):
         return self.coordinator.zm_client
 
     async def stream_source(self) -> str:
-        """Return the MJPEG URL, with a current token."""
-        self._mjpeg_url = _mjpeg_url(self._zm_client, self._monitor.id) or ""
-        return await super().stream_source()
+        """Return a URL for Home Assistant's stream component.
+
+        API v2: the MJPEG URL, with a current token. API v3: zm-api's signed
+        RTSP link when it offers one (Home Assistant's go2rtc turns that into
+        WebRTC), else its HLS playlist through the media proxy, which adds the
+        bearer token ffmpeg can't send.
+        """
+        client = self._zm_client
+        if isinstance(client, ZoneMinderLegacyClient):
+            self._mjpeg_url = _mjpeg_url(client, self._monitor.id) or ""
+            return await super().stream_source()
+        try:
+            if (rtsp := await client.async_get_rtsp_url(self._monitor.id)) is not None:
+                return rtsp
+            if (path := client.get_live_media_path(self._monitor.id)) is None:
+                return ""
+            await client.async_prepare_live(self._monitor.id)
+        except ZMError as err:
+            raise HomeAssistantError(f"No stream for {self._monitor.name}: {err}") from err
+        entry = self.coordinator.config_entry
+        assert entry is not None  # noqa: S101 - set up from a config entry
+        entry_data: ZmEntryData = self.hass.data[DOMAIN][entry.entry_id]
+        url = async_proxy_url(self.hass, entry.entry_id, entry_data.proxy_secret, path)
+        if url is None:
+            _LOGGER.warning(
+                "Camera %s has no stream: Home Assistant has no internal URL configured",
+                self._monitor.name,
+            )
+        return url or ""
 
     async def handle_async_mjpeg_stream(self, request: web.Request) -> web.StreamResponse | None:
         """Proxy the MJPEG stream, with a current token; on API v3, a stream of stills."""
@@ -172,11 +220,33 @@ class ZoneMinderCamera(CoordinatorEntity[ZmDataUpdateCoordinator], MjpegCamera):
             return bool(md.is_available)
         return False
 
-    async def async_perform_ptz(self, direction: str) -> None:
-        """Move PTZ camera in the specified direction."""
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return what the card needs: size, rotation, PTZ and recording mode."""
+        monitor = self._monitor
+        attrs: dict[str, Any] = {
+            "monitor_id": monitor.id,
+            "width": monitor.width,
+            "height": monitor.height,
+            "orientation_degrees": monitor.orientation_degrees,
+            "controllable": monitor.controllable,
+        }
+        if (data := self.coordinator.data) and (md := data.monitors.get(monitor.id)):
+            attrs["recording"] = md.recording
+        return attrs
+
+    async def async_perform_ptz(
+        self,
+        direction: str | None = None,
+        command: str | None = None,
+        preset: int | None = None,
+    ) -> None:
+        """Send a PTZ command: a direction, or any command aiozoneminder knows."""
+        # aiozoneminder spells directions up-left where the service takes up_left.
+        name = command or (direction or "").replace("_", "-")
+        kwargs = {"preset": preset} if preset is not None else {}
         try:
-            # aiozoneminder spells directions up-left where the service takes up_left.
-            await self._zm_client.ptz(self._monitor.id, direction.replace("_", "-"))
+            await self._zm_client.ptz(self._monitor.id, name, **kwargs)
         except ZMError as err:
             raise HomeAssistantError(f"Failed to move camera {self._monitor.name}: {err}") from err
 
