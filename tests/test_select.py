@@ -83,6 +83,46 @@ async def test_run_state_select_option_calls_set_run_state(
     client.server_control.assert_not_awaited()
 
 
+async def test_run_state_select_sends_the_server_state(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """The client gets the server's own run state: id and definition, not just the name.
+
+    API v3 applies a state from its definition and marks it active by id; a
+    name-only state changed no monitor and left every state inactive.
+    """
+    monitors = [create_mock_monitor(name="Cam")]
+    client = await setup_entry(hass, mock_config_entry, monitors=monitors)
+    states = await client.get_run_states()
+    away = next(s for s in states if s.name == "Away")
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.zm_example_com_run_state_select", "option": "Away"},
+        blocking=True,
+    )
+
+    client.set_run_state.assert_awaited_once_with(away)
+
+
+async def test_run_state_unknown_name_raises(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """A name the server doesn't have is refused before anything is sent."""
+    await setup_entry(hass, mock_config_entry, monitors=[create_mock_monitor(name="Cam")])
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_run_state",
+            {"id": "zm.example.com", "name": "Nowhere"},
+            blocking=True,
+        )
+    client_calls = hass.data[DOMAIN][mock_config_entry.entry_id].client.set_run_state
+    client_calls.assert_not_awaited()
+
+
 @pytest.mark.parametrize("option", ["stop", "restart"])
 async def test_run_state_select_system_commands(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, option: str

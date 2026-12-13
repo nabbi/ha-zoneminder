@@ -10,10 +10,10 @@ from typing import Any
 
 from aiozoneminder import (
     Monitor,
-    RunState,
     ZMApiError,
     ZMAuthenticationError,
     ZMError,
+    ZMNotFoundError,
     ZoneMinderClient,
 )
 from aiozoneminder.const import SERVER_ACTIONS
@@ -105,10 +105,13 @@ class ZmDataUpdateCoordinator(DataUpdateCoordinator[ZmData]):
         if name in SERVER_ACTIONS:
             await self.zm_client.server_control(name)
         else:
-            # Only the name is sent (states/change/<name>).
-            await self.zm_client.set_run_state(
-                RunState(id=0, name=name, definition="", active=False)
-            )
+            # The server's own state: API v2 sends only its name, but API v3
+            # applies its definition and marks it active by id.
+            states = await self.zm_client.get_run_states()
+            state = next((s for s in states if s.name == name), None)
+            if state is None:
+                raise ZMNotFoundError(f"ZoneMinder has no run state named {name!r}")
+            await self.zm_client.set_run_state(state)
 
     async def _async_is_recording(self, monitor_id: int) -> bool:
         """Return True when the monitor is in alarm, as zm-py's is_recording did."""
