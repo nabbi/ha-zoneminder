@@ -14,7 +14,7 @@ handles ZoneMinder before 1.34 (session-cookie login) or the alarm state numberi
 1.36.16 to 1.36.25, and nothing before 1.38 is tested any more.
 
 Last full test, 2026-12-13: the live suite (`tests/e2e`, write and run-state tests on)
-against ZoneMinder built from source with simulated cameras (a zm-holodeck sandbox).
+against ZoneMinder built from source with simulated cameras.
 
 | ZoneMinder | API | Result |
 |---|---|---|
