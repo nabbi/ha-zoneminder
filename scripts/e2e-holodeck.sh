@@ -16,6 +16,7 @@ set -euo pipefail
 #                        zm-py is the reference the integration is compared with.
 #   --aiozm SPEC         aiozoneminder for the tox runs (local, SPEC): any pip requirement,
 #                        e.g. -e ../aiozoneminder (default: the commit tox.ini pins)
+#   --api v2|v3          API the live entries use (default v2; v3 needs zm-api on the stack)
 #   --write              enable the write tier (monitor settings, force alarm, PTZ)
 #   --run-state          enable run state switching (restarts ZoneMinder daemons, not containers)
 #
@@ -35,10 +36,11 @@ while [[ $# -gt 0 ]]; do
         --port) PORT="$2"; shift 2 ;;
         --zm-py) ZM_PY_CHOICE="$2"; shift 2 ;;
         --aiozm) export AIOZM="$2"; shift 2 ;;
+        --api) export ZM_E2E_API="$2"; shift 2 ;;
         --write) export ZM_E2E_WRITE=1; shift ;;
         --run-state) export ZM_E2E_RUN_STATE=1; shift ;;
         --) shift; PYTEST_ARGS=("$@"); break ;;
-        -h|--help) sed -n '4,24p' "$0"; exit 0 ;;
+        -h|--help) sed -n '4,25p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done

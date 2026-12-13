@@ -56,6 +56,11 @@ from zoneminder.monitor import Monitor
 from zoneminder.zm import ZoneMinder
 
 from custom_components.zoneminder.const import (
+    API_V2,
+    API_V3,
+    CONF_API_BACKEND,
+    CONF_API_V3_URL,
+    CONF_API_VERSION,
     CONF_INCLUDE_ARCHIVED,
     CONF_PATH_ZMS,
     DEFAULT_COMMAND_OFF,
@@ -109,6 +114,10 @@ class ZmE2EConfig:
     path: str
     path_zms: str
     verify_ssl: bool
+    # The API the live entries use (ZM_E2E_API: v2 or v3) and, for v3, where
+    # zm-api answers when it isn't under the web path (ZM_API_V3_URL).
+    api: str = API_V2
+    api_v3_url: str = ""
 
     @property
     def hostname(self) -> str:
@@ -128,6 +137,14 @@ class ZmE2EConfig:
             CONF_VERIFY_SSL: self.verify_ssl,
         }
 
+    @property
+    def live_entry_data(self) -> dict[str, Any]:
+        """Entry data as stored once the API was found: ZM_E2E_API picks it."""
+        data = {**self.entry_data, CONF_API_VERSION: self.api, CONF_API_BACKEND: self.api}
+        if self.api == API_V3 and self.api_v3_url:
+            data[CONF_API_V3_URL] = self.api_v3_url
+        return data
+
 
 def _load_config() -> ZmE2EConfig | None:
     url = _get("ZM_HOST")
@@ -146,7 +163,16 @@ def _load_config() -> ZmE2EConfig | None:
         path=_get("ZM_SERVER_PATH", "/zm/"),
         path_zms=_get("ZM_ZMS_PATH", "/zm/cgi-bin/nph-zms"),
         verify_ssl=_flag("ZM_VERIFY_SSL"),
+        api=_api_choice(),
+        api_v3_url=_get("ZM_API_V3_URL", ""),
     )
+
+
+def _api_choice() -> str:
+    api = _get("ZM_E2E_API", API_V2).lower()
+    if api not in (API_V2, API_V3):
+        raise pytest.UsageError(f"ZM_E2E_API must be v2 or v3, not {api!r}")
+    return api
 
 
 ZM_CONFIG = _load_config()
@@ -350,7 +376,7 @@ def live_entry(cfg: ZmE2EConfig, **options: Any) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title=cfg.host,
-        data=cfg.entry_data,
+        data=cfg.live_entry_data,
         options={
             CONF_INCLUDE_ARCHIVED: False,
             CONF_MONITORED_CONDITIONS: ["all"],
