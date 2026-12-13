@@ -10,9 +10,22 @@ ZoneMinder 1.37+ monitor controls.
 
 ## Compatibility
 
-Tested against **ZoneMinder 1.38.3**.
+Tested on ZoneMinder **1.38** (API v2) and **master** (API v2, and API v3 through
+[zm-api](https://github.com/SteveGilvarry/zm-api)).
 
-Older 1.36.x and 1.37.x releases are confirmed working yet likely won't receive additional updates.
+Last full test, 2026-12-13: the live suite (`tests/e2e`, write and run-state tests on)
+against ZoneMinder built from source with simulated cameras (a zm-holodeck sandbox).
+
+| ZoneMinder | API | Result |
+|---|---|---|
+| master `ae149fe98` (1.39.61) | v3, zm-api `ec74d22` | 35 passed |
+| master `ae149fe98` (1.39.61) | v2 | 33 passed, 2 skipped (need v3) |
+| `release-1.38` `84fe36230` (1.38.7, after the 1.38.6 tag) | v2 | 31 passed, 4 skipped (need v3) |
+
+Home Assistant 2026.10.4 for the live runs, aiozoneminder `b712f90`. CI runs the unit
+tests on Home Assistant 2026.6 and the latest release. zm-api doesn't run on 1.38.
+
+Older 1.36.x and 1.37.x releases are not tested and likely won't receive additional updates.
 
 ## Installation
 
