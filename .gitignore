@@ -11,3 +11,5 @@ build/
 .$*
 *.bkp
 .env.zm_e2e
+card/node_modules/
+card/dist/

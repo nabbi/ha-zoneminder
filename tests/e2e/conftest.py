@@ -2,7 +2,8 @@
 
 These tests set the integration up in a test Home Assistant against a real
 ZoneMinder (e.g. a zm-holodeck stack) and compare what HA shows with what an
-independent zm-py client reads from the same server.
+independent zm-py client reads from the same server. The integration itself
+uses aiozoneminder, so these tests also hold it to zm-py's view.
 
 Configuration comes from the environment or from ``.env.zm_e2e`` in the
 project root (same variable names as zm-py's live suite):
@@ -34,6 +35,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
+import aiozoneminder
 import pytest
 import pytest_socket
 import zoneminder
@@ -54,6 +56,11 @@ from zoneminder.monitor import Monitor
 from zoneminder.zm import ZoneMinder
 
 from custom_components.zoneminder.const import (
+    API_V2,
+    API_V3,
+    CONF_API_BACKEND,
+    CONF_API_V3_URL,
+    CONF_API_VERSION,
     CONF_INCLUDE_ARCHIVED,
     CONF_PATH_ZMS,
     DEFAULT_COMMAND_OFF,
@@ -107,6 +114,10 @@ class ZmE2EConfig:
     path: str
     path_zms: str
     verify_ssl: bool
+    # The API the live entries use (ZM_E2E_API: v2 or v3) and, for v3, where
+    # zm-api answers when it isn't under the web path (ZM_API_V3_URL).
+    api: str = API_V2
+    api_v3_url: str = ""
 
     @property
     def hostname(self) -> str:
@@ -126,6 +137,14 @@ class ZmE2EConfig:
             CONF_VERIFY_SSL: self.verify_ssl,
         }
 
+    @property
+    def live_entry_data(self) -> dict[str, Any]:
+        """Entry data as stored once the API was found: ZM_E2E_API picks it."""
+        data = {**self.entry_data, CONF_API_VERSION: self.api, CONF_API_BACKEND: self.api}
+        if self.api == API_V3 and self.api_v3_url:
+            data[CONF_API_V3_URL] = self.api_v3_url
+        return data
+
 
 def _load_config() -> ZmE2EConfig | None:
     url = _get("ZM_HOST")
@@ -144,7 +163,16 @@ def _load_config() -> ZmE2EConfig | None:
         path=_get("ZM_SERVER_PATH", "/zm/"),
         path_zms=_get("ZM_ZMS_PATH", "/zm/cgi-bin/nph-zms"),
         verify_ssl=_flag("ZM_VERIFY_SSL"),
+        api=_api_choice(),
+        api_v3_url=_get("ZM_API_V3_URL", ""),
     )
+
+
+def _api_choice() -> str:
+    api = _get("ZM_E2E_API", API_V2).lower()
+    if api not in (API_V2, API_V3):
+        raise pytest.UsageError(f"ZM_E2E_API must be v2 or v3, not {api!r}")
+    return api
 
 
 ZM_CONFIG = _load_config()
@@ -248,6 +276,8 @@ def zm_api(zm_config: ZmE2EConfig) -> ZoneMinder:
     It is separate from the client the integration creates, so a test sees
     the server's state, not the integration's cached objects.
     """
+    # Built when a test first asks for it, after the HA plugin closed sockets for that test.
+    _open_zm_sockets()
     client = _new_client(zm_config)
     assert client.login(), f"Cannot log in to ZoneMinder at {zm_config.url}"
     _SUMMARY["ZoneMinder"] = f"{zm_config.url} (version {client.zm_version})"
@@ -346,7 +376,7 @@ def live_entry(cfg: ZmE2EConfig, **options: Any) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title=cfg.host,
-        data=cfg.entry_data,
+        data=cfg.live_entry_data,
         options={
             CONF_INCLUDE_ARCHIVED: False,
             CONF_MONITORED_CONDITIONS: ["all"],
@@ -400,10 +430,10 @@ def _relative(path: Path) -> str:
     return os.path.relpath(path.resolve(), _PROJECT_ROOT)
 
 
-def _zm_py_source() -> str:
-    """Describe the installed zm-py: version, and checkout + commit if editable."""
-    dist = metadata.distribution("zm-py")
-    desc = f"zm-py {dist.version}"
+def _dist_source(name: str, package: Path) -> str:
+    """Describe an installed distribution: version, and checkout + commit if editable."""
+    dist = metadata.distribution(name)
+    desc = f"{name} {dist.version}"
     direct_url = dist.read_text("direct_url.json")
     if direct_url:
         info = json.loads(direct_url)
@@ -424,16 +454,20 @@ def _zm_py_source() -> str:
             desc += f", from {info['url']}@{info['vcs_info'].get('commit_id', '')[:10]}"
         else:
             desc += f", from {info['url']}"
-    return f"{desc} ({_relative(Path(zoneminder.__file__).parent)})"
+    return f"{desc} ({_relative(package)})"
 
 
 def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: pytest.Config) -> None:
-    """Report the zm-py build and server the live tests ran against."""
+    """Report the aiozoneminder and zm-py builds and the server the live tests ran against."""
     if ZM_CONFIG is None:
         return
     tw = terminalreporter
     tw.write_sep("=", "ZoneMinder E2E")
-    tw.write_line(f"  zm-py: {_zm_py_source()}")
+    tw.write_line(
+        f"  aiozoneminder (integration): "
+        f"{_dist_source('aiozoneminder', Path(aiozoneminder.__file__).parent)}"
+    )
+    tw.write_line(f"  zm-py (reference): {_dist_source('zm-py', Path(zoneminder.__file__).parent)}")
     for label, value in _SUMMARY.items():
         tw.write_line(f"  {label}: {value}")
     tiers = ["read"]

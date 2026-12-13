@@ -33,10 +33,13 @@ integration detects the server version and exposes the appropriate entities auto
 | Verify SSL | No | `true` | Verify the server certificate |
 | Path | No | `/zm/` | Web path to ZoneMinder |
 | ZMS path | No | `/zm/cgi-bin/nph-zms` | Path to the ZMS streaming CGI — must match `PATH_ZMS` in ZoneMinder's Paths settings |
+| API | No | Auto | Auto (API v2 when it answers, else API v3), API v2, or API v3 (zm-api). See the README's "API v2 and API v3" |
+| zm-api URL | No | — | Only for API v3 on its own address, e.g. `http://zm.local:8080`; empty looks under the path (API v3 also tries the server root) |
 
 ### Reconfiguring Connection Settings
 
-To change host, credentials, or SSL settings after initial setup:
+To change host, credentials, SSL or API settings after initial setup (this also
+detects the API again):
 
 **Settings > Devices & Services > ZoneMinder > (three-dot menu) > Reconfigure**
 
@@ -92,7 +95,8 @@ After import, remove all ZoneMinder YAML from your `configuration.yaml`:
 
 | Entity | Type | Description |
 |--------|------|-------------|
-| Camera | Camera | MJPEG stream and still image from the monitor |
+| Camera | Camera | Live view and still image: MJPEG on API v2; on API v3 zm-api's RTSP or HLS (see [Live view on API v3](#live-view-on-api-v3)) |
+| Motion | Binary sensor | On while ZoneMinder has the monitor in alarm or alert; polled with the rest (every 30 s) |
 | Status | Sensor | Current monitor function/state |
 | Events (per period) | Sensor | Event count for selected time periods |
 | Force Alarm | Switch | Trigger or cancel an alarm on the monitor |
@@ -146,12 +150,18 @@ data:
 
 ### `zoneminder.ptz`
 
-Moves a PTZ-capable camera in a cardinal or diagonal direction. Only available on
-camera entities where ZoneMinder reports the monitor as controllable.
+Moves a PTZ-capable camera, or sends it any other PTZ command. Only available on
+camera entities where ZoneMinder reports the monitor as controllable. Give `direction`
+or `command`, not both.
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `direction` | Yes | One of: `right`, `left`, `up`, `down`, `up_left`, `up_right`, `down_left`, `down_right` |
+| `direction` | One of the two | One of: `right`, `left`, `up`, `down`, `up_left`, `up_right`, `down_left`, `down_right` |
+| `command` | One of the two | Any PTZ command: a move (`up`, `down-left`, ...), `stop`, `zoom-in`, `zoom-out`, `zoom-stop`, `focus-near`, `focus-far`, `focus-auto`, `focus-stop`, `home`, `preset` |
+| `preset` | No | Preset number (1–255), with `command: preset` |
+
+A move keeps going on cameras that move continuously until told to stop; send
+`command: stop` after it. The card does this when a direction is released.
 
 Example automation action:
 
@@ -185,6 +195,16 @@ data:
 
 If ZoneMinder authentication is enabled (`OPT_USE_AUTH`), the configured account
 needs **Edit** permission for **System** to change run states and monitor functions.
+
+## Live view on API v3
+
+zm-api has no MJPEG. On API v3 a camera streams zm-api's signed RTSP link when
+zm-api offers one, otherwise its HLS. HLS goes through a proxy in Home Assistant
+(`/api/zoneminder/...`) that adds the login and allows only live, event media and
+snapshot paths. Home Assistant needs an internal URL for it (**Settings > System >
+Network**); without one the camera has no stream and the log says so. The proxy's
+secret changes each time the integration is set up, so a copied link stops working
+after a restart or reload.
 
 ## Known Limitations
 
