@@ -194,9 +194,9 @@ async def test_event_counts_prefetched_once_per_period(
     client.get_monitors.reset_mock()
     await coordinator.async_refresh()
 
-    # One summary per monitor and query, served from the one monitor list.
+    # One summary per monitor holds both periods: on API v3 each is a request.
     assert client.get_monitors.await_count == 1
-    assert client.get_event_summary.await_count == 6
+    assert client.get_event_summary.await_count == 3
     client.get_event_summary.assert_has_awaits(
         [call(m, include_archived=False) for m in (1, 2, 3)], any_order=True
     )

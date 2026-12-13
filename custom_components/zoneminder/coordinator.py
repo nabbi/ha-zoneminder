@@ -145,10 +145,15 @@ class ZmDataUpdateCoordinator(DataUpdateCoordinator[ZmData]):
                     analysing=current.analysing,
                     recording=current.recording,
                 )
+                # One summary holds every period: fetch it once per archived
+                # setting, not once per sensor (on API v3 each is a request).
+                summaries: dict[bool, Any] = {}
                 for time_period, include_archived in self._event_queries:
-                    summary = await client.get_event_summary(
-                        monitor.id, include_archived=include_archived
-                    )
+                    if include_archived not in summaries:
+                        summaries[include_archived] = await client.get_event_summary(
+                            monitor.id, include_archived=include_archived
+                        )
+                    summary = summaries[include_archived]
                     monitor_data.events[(time_period, include_archived)] = (
                         getattr(summary, time_period.summary_field) if summary is not None else None
                     )
