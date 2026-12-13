@@ -44,7 +44,9 @@ for full details on entities, options, YAML migration, and troubleshooting.
 - Run state select entity (dropdown control, not just a sensor)
 - Per-monitor force alarm switch
 - Capturing / Analysing / Recording select entities for ZoneMinder 1.37+
-- PTZ directional control and preset services for controllable cameras
+- PTZ control (directions, stop, zoom, focus, home, presets) for controllable cameras
+- A dashboard card: live view, a 24-hour event strip and a PTZ pad
+- A Motion binary sensor per monitor
 - Stream scale and max FPS options for bandwidth control
 - Automatic YAML import with migration guidance
 
@@ -64,9 +66,39 @@ start; **Reconfigure** looks again. A wrong password stops the search (both APIs
 the same ZoneMinder users), and API v2 turned off (`OPT_USE_API`) counts as not answering. Entries made before this setting are API v2.
 Entities and their IDs are the same on both APIs.
 
-API v3 is new here: cameras show still images on it (zm-api has no MJPEG; its HLS
-streams aren't used yet), and zm-api needs a login even when ZoneMinder's
-authentication is off. Auto prefers API v2 for that reason.
+On API v3 cameras stream zm-api's RTSP or HLS instead of MJPEG
+([Live view on API v3](docs/USAGE.md#live-view-on-api-v3)), and the card's timeline
+shows event frames and plays clips. zm-api needs a login even when ZoneMinder's
+authentication is off, so Auto prefers API v2.
+
+## Card
+
+The integration installs a dashboard card. Add it to any dashboard:
+
+```yaml
+type: custom:zoneminder-card
+```
+
+That shows every ZoneMinder camera live, with a strip underneath covering the last
+24 hours: blue where it recorded, amber where it saw motion. On API v3, hover for a
+frame from that moment and click to play from there; clips play on into the next one,
+at 1×, 4× or 16×. On API v2 the strip shows when events happened, without frames or
+playback (API v2 has no event media the card can play). Cameras ZoneMinder rotates are
+shown upright. Controllable cameras get a pan and tilt pad.
+
+| Option     | Default                | What it does                                         |
+| ---------- | ---------------------- | ---------------------------------------------------- |
+| `entities` | all ZoneMinder cameras | Cameras to show, as entity ids or `{entity, name}`   |
+| `columns`  | fits the width         | Fixed number of columns                              |
+| `hours`    | 24                     | How far back the strip goes, 1 to 168                |
+| `ptz`      | true                   | Show the pan and tilt pad on cameras that support it |
+
+Tab to a strip to use the keyboard: Left and Right move a minute (ten with Shift), Home
+and End jump to the start and to now, Enter plays, and Escape goes back to live.
+
+The card comes from
+[SteveGilvarry/zm-homeassistant](https://github.com/SteveGilvarry/zm-homeassistant)
+(Apache-2.0); its source is in [`card/`](card/README.md).
 
 ## YAML Migration
 
