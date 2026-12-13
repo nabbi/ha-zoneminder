@@ -18,7 +18,7 @@ license = "Apache-2.0"
 requires-python = ">=3.13"
 dependencies = [
     "homeassistant",
-    "aiozoneminder @ git+https://github.com/nabbi/aiozoneminder@dba18398ba0e14133802d1a4664d44b250c86bfb",
+    "aiozoneminder @ git+https://github.com/ZoneMinder/aiozoneminder@b712f905906388308bdd7d8e2e65c85db31c9e66",
 ]
 
 [project.optional-dependencies]

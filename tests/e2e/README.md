@@ -39,7 +39,7 @@ with a summary of the aiozoneminder and zm-py it actually imported: the version,
 
 ```
 ================================ ZoneMinder E2E ================================
-  aiozoneminder (integration): aiozoneminder 0.1.0, from https://github.com/nabbi/aiozoneminder@dba18398ba (…)
+  aiozoneminder (integration): aiozoneminder 0.1.0, from https://github.com/ZoneMinder/aiozoneminder@b712f9059 (…)
   zm-py (reference): zm-py 0.5.6, editable from ../zm-py @ 2f08fcb-dirty (../zm-py/zoneminder)
   ZoneMinder: http://127.0.0.1:8480 (version 1.39.36)
   Write target: monitor 7 (axis-1)
