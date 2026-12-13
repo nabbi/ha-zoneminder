@@ -9,19 +9,23 @@ refreshes, real ZoneMinder responses, and the real aiozoneminder error behaviour
 Every test here is skipped unless `ZM_HOST` is set. The `tox` unit environments ignore
 this directory entirely.
 
-## Against zm-holodeck
+## Running
 
-`scripts/e2e-holodeck.sh` targets a stack that is **already running** and never starts,
-stops or rebuilds containers. It finds the port with `docker compose port` and reads the
-admin password from the stack, by compose project name (no checkout path needed).
+`scripts/e2e.sh` runs them against a ZoneMinder that is **already running**; it never
+starts, stops or rebuilds anything. Point it at the server with `--url`, or with `-p` at
+a docker compose project whose `zoneminder` service publishes port 80. Credentials come
+from `ZM_USER` / `ZM_PASSWORD`.
 
 ```bash
-./scripts/e2e-holodeck.sh                        # master stack (:8480), read-only tier
-./scripts/e2e-holodeck.sh -p zm138 --write       # 1.38 stack, plus the write tier
-./scripts/e2e-holodeck.sh --zm-py local          # your ../zm-py checkout, uncommitted edits included
-./scripts/e2e-holodeck.sh --zm-py zm-py==0.5.5   # any pip requirement (PyPI, git+https://…@ref, a path)
-./scripts/e2e-holodeck.sh -- tests/e2e/test_e2e_entities.py -x   # custom pytest args
+./scripts/e2e.sh --url http://127.0.0.1:8080             # read-only tier
+./scripts/e2e.sh --url http://127.0.0.1:8080 --write     # plus the write tier
+./scripts/e2e.sh -p my-zm --api v3 --write --run-state   # compose project, integration on API v3
+./scripts/e2e.sh --url … --zm-py local                   # your ../zm-py checkout, uncommitted edits included
+./scripts/e2e.sh --url … --zm-py zm-py==0.5.5            # any pip requirement (PyPI, git+https://…@ref, a path)
+./scripts/e2e.sh --url … -- tests/e2e/test_e2e_entities.py -x   # custom pytest args
 ```
+
+Use a ZoneMinder you can break: the write and run-state tiers change it.
 
 ## Choosing the zm-py reference
 
@@ -41,7 +45,7 @@ with a summary of the aiozoneminder and zm-py it actually imported: the version,
 ================================ ZoneMinder E2E ================================
   aiozoneminder (integration): aiozoneminder 0.1.0, from https://github.com/ZoneMinder/aiozoneminder@b712f9059 (…)
   zm-py (reference): zm-py 0.5.6, editable from ../zm-py @ 2f08fcb-dirty (../zm-py/zoneminder)
-  ZoneMinder: http://127.0.0.1:8480 (version 1.39.36)
+  ZoneMinder: http://127.0.0.1:8080 (version 1.39.36)
   Write target: monitor 7 (axis-1)
   PTZ target: monitor 9 (hikvision-1)
   Tiers: read, write
@@ -54,12 +58,14 @@ names are the same as in zm-py's live suite.
 
 | Variable | Meaning |
 |----------|---------|
-| `ZM_HOST` | base URL, e.g. `http://127.0.0.1:8480` (required) |
+| `ZM_HOST` | base URL, e.g. `http://127.0.0.1:8080` (required) |
 | `ZM_USER` / `ZM_PASSWORD` | credentials (default `admin` / `admin`) |
 | `ZM_SERVER_PATH` / `ZM_ZMS_PATH` | default `/zm/` and `/zm/cgi-bin/nph-zms` |
 | `ZM_VERIFY_SSL` | `1` to verify TLS certificates |
 | `ZM_E2E_WRITE` | `1` enables the write tier |
 | `ZM_E2E_RUN_STATE` | `1` enables the run-state tier |
+| `ZM_E2E_API` | `v2` (default) or `v3`: the API the integration's entries use (`--api`) |
+| `ZM_API_V3_URL` | zm-api's address, when it isn't under the ZoneMinder path |
 | `ZM_E2E_MONITOR` | id or name of the monitor the write tier changes (default: first capturing one) |
 | `ZM_E2E_PTZ_MONITOR` | id or name of the PTZ camera (default: a controllable one, Hikvision first, never Reolink) |
 
@@ -74,4 +80,5 @@ the configured server only (by name or IP).
 | write | `zm_e2e_write` | `test_e2e_write.py` | changes Recording and Function on one monitor and restores them, forces an alarm (records an event), pans a PTZ camera and sends it home |
 | run state | `zm_e2e_run_state` | `test_e2e_write_run_state.py` | switches to another run state and back. Each switch **restarts the ZoneMinder daemons** (not the containers). Waits until the monitors capture again |
 
-The run-state test needs a second run state. Holodeck creates one (`holodeck`).
+The run-state test needs a second run state to switch to: save one in ZoneMinder first
+(any name). Without it the test is skipped.

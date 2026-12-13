@@ -35,13 +35,13 @@ reinstalling. To switch back to the pinned version, `pip install -e '.[dev]'` ag
 
 ### Live tests against a real ZoneMinder
 
-`tests/e2e/` sets the integration up against a running ZoneMinder (e.g. a zm-holodeck stack)
+`tests/e2e/` sets the integration up against a running ZoneMinder
 and compares it with what zm-py reads from the same server. Any zm-py can be the reference: the
 pinned release, a local checkout with uncommitted edits, or any pip requirement. See [tests/e2e/README.md](tests/e2e/README.md).
 
 ```bash
-./scripts/e2e-holodeck.sh --zm-py local --write
-./scripts/e2e-holodeck.sh --api v3 --write --run-state   # the integration on API v3 (zm-api)
+./scripts/e2e.sh --url http://127.0.0.1:8080 --zm-py local --write
+./scripts/e2e.sh --url http://127.0.0.1:8080 --api v3 --write --run-state   # the integration on API v3 (zm-api)
 ```
 
 `--api v2|v3` picks the API the integration's entries use (default v2); `ZM_API_V3_URL`

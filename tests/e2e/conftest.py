@@ -1,14 +1,14 @@
 """Fixtures for live end-to-end tests against a running ZoneMinder server.
 
 These tests set the integration up in a test Home Assistant against a real
-ZoneMinder (e.g. a zm-holodeck stack) and compare what HA shows with what an
+ZoneMinder server and compare what HA shows with what an
 independent zm-py client reads from the same server. The integration itself
 uses aiozoneminder, so these tests also hold it to zm-py's view.
 
 Configuration comes from the environment or from ``.env.zm_e2e`` in the
 project root (same variable names as zm-py's live suite):
 
-    ZM_HOST            ZoneMinder base URL, e.g. http://127.0.0.1:8480 (required)
+    ZM_HOST            ZoneMinder base URL, e.g. http://127.0.0.1:8080 (required)
     ZM_USER            username (default: admin)
     ZM_PASSWORD        password (default: admin)
     ZM_SERVER_PATH     server path (default: /zm/)
