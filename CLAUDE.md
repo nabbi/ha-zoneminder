@@ -53,20 +53,23 @@ tox -e typing
 ### Directory Layout
 - `custom_components/zoneminder/` — the integration source (installed into HA's config dir)
 - `tests/` — pytest test suite using `pytest-homeassistant-custom-component`
-- `docs/` — architecture diagrams (`.drawio`) and usage guide
+- `docs/` — usage guide, breaking changes, architecture (Mermaid in `ARCHITECTURE.md`)
 
 ### Key Files
 - `__init__.py` — YAML config schema, `async_setup()` entry point, ZM client creation
-- `config_flow.py` — Config flow (user/import/reconfigure steps; API auto/v2/v3 detection) and options flow
+- `config_flow.py` — Config flow (user/import/reconfigure/reauth steps; API auto/v2/v3 detection) and options flow
 - `client.py` — builds the aiozoneminder client (API v2 or v3) from the entry; where to look for zm-api
 - `coordinator.py` — `ZmDataUpdateCoordinator` shared by all entities per server
 - `models.py` — `ZmEntryData` dataclass for per-entry runtime data
-- `camera.py` — MJPEG camera entities (one per ZM monitor)
+- `camera.py` — camera entities (one per ZM monitor): MJPEG on API v2, RTSP/HLS stream on API v3; `ptz`/`ptz_preset` entity actions; attributes the card reads
 - `select.py` — Run state select + Capturing/Analysing/Recording selects (ZM 1.37+)
 - `sensor.py` — Monitor status, event count, and run state sensors
 - `switch.py` — Force alarm switch + legacy function toggle (ZM < 1.37)
-- `binary_sensor.py` — Server availability sensor
+- `binary_sensor.py` — Server availability sensor + Motion per monitor (`translation_key: motion`, the card finds it by that)
 - `services.py` — `set_run_state` service
+- `http.py` — media proxy `/api/zoneminder/<entry>/<secret>/<path>` for zm-api paths (HLS, event media, snapshots); rewrites HLS playlists (ported from zm-homeassistant)
+- `websocket_api.py` — `zoneminder/events`, the card's timeline (ported)
+- `frontend.py` — serves `www/zoneminder-card.js` and adds it to dashboards (ported); source in `card/`
 - `manifest.json` — Integration metadata (version, requirements, codeowners)
 
 ### Testing

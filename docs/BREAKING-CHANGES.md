@@ -88,8 +88,8 @@ All entities are now grouped under HA devices:
 
 - **Per-server device**: Contains the availability binary sensor, run state sensor,
   and run state select. Shows ZM version as `sw_version`.
-- **Per-monitor devices**: Contains the camera, status sensor, event sensors,
-  switches, and selects for that monitor. Linked to the server via `via_device`.
+- **Per-monitor devices**: Contains the camera, Motion sensor, status sensor, event
+  sensors, switches, and selects for that monitor. Linked to the server via `via_device`.
 
 This means the Devices page now shows a ZoneMinder device hierarchy. Dashboards
 using device-based cards will pick these up. No action required, but your device
@@ -101,6 +101,7 @@ These entities did not exist in the legacy integration:
 
 | Entity | Type | Availability |
 |--------|------|-------------|
+| `binary_sensor.*_motion` | Binary sensor | All ZM versions, per monitor (from 0.2.0) |
 | `switch.*_force_alarm` | Switch | All ZM versions, per monitor |
 | `select.run_state_select` | Select | All ZM versions, per server |
 | `select.*_function` | Select | All ZM versions, per monitor |
@@ -128,8 +129,8 @@ that they still match.
 The service still exists and works the same way, but two things changed:
 
 1. **The `id` field is now validated.** The legacy integration silently fell through
-   to a KeyError if you passed an invalid host. Now it logs an error and returns
-   early.
+   to a KeyError if you passed an invalid host. Now the action fails with an error, as
+   it does for a run state name the server doesn't have.
 2. **There is now a select entity alternative.** `select.run_state_select` provides
    the same functionality via the UI. The service remains for backward compatibility
    and automation use.
@@ -139,13 +140,31 @@ The service still exists and works the same way, but two things changed:
 Not a breaking change, but worth knowing:
 
 - **Before:** Each entity polled independently (~14 API calls per monitor per cycle)
-- **After:** A shared `DataUpdateCoordinator` fetches all data in one batch every
-  30 seconds (~3-5 API calls total per cycle)
+- **After:** A shared `DataUpdateCoordinator` fetches everything every 30 seconds:
+  monitors, their status, run states and server health, plus each monitor's alarm
+  state and event counts. Entities make no calls of their own
 
 If you had ZoneMinder performance issues or API rate limiting, this should help
 significantly. The 30-second interval is not currently configurable.
 
-## API Client: aiozoneminder Replaces zm-py (0.2.0)
+## 0.2.0: aiozoneminder, API v3, the card
+
+**On ZoneMinder before 1.38, stay on 0.1.6** (in HACS: **Redownload**, then pick
+`v0.1.6`). 0.2.0 is tested on 1.38 and master only.
+
+What 0.2.0 adds (nothing to change in existing automations):
+
+- **API v3:** the **API** setting (Auto, API v2, API v3) can use
+  [zm-api](https://github.com/SteveGilvarry/zm-api). Existing entries stay on API v2.
+- **The card:** loaded on every dashboard; add it with `type: custom:zoneminder-card`.
+- **Motion sensor** per monitor (`binary_sensor.*_motion`), on while the monitor is in
+  alarm or alert. Disable it in the entity registry if you don't want it.
+- **`zoneminder.ptz`** also takes `command` (`stop`, zoom, focus, `home`, `preset`);
+  `direction` works as before.
+- **Dependencies:** Home Assistant's `http` integration (always loaded in a normal
+  install), and `frontend` and `stream` when present.
+
+### aiozoneminder replaces zm-py
 
 From 0.2.0 the integration uses [aiozoneminder](https://github.com/ZoneMinder/aiozoneminder)
 (async, on Home Assistant's HTTP session) instead of zm-py. Config entries, options,
@@ -174,7 +193,7 @@ What you may notice:
   notice). Before, setup retried and the coordinator kept trying every 30 seconds, one
   failed login each time, which a login throttle or fail2ban counts.
 
-Before 0.2.0 the integration required `zm-py` (0.5.6.dev1 up to 0.5.7; core uses 0.5.4).
+Before 0.2.0 the integration required `zm-py` (0.5.6.dev1 up to 0.5.8; core uses 0.5.4).
 
 ## Options Available After Setup
 
@@ -184,8 +203,8 @@ These are configurable at any time via the integration options UI (no restart ne
 |--------|---------|-------|
 | Include archived events | `false` | Event count sensors |
 | Monitored conditions | `all` | Which time periods get event sensors |
-| Stream scale (%) | — | 1-100, reduces MJPEG bandwidth |
-| Stream max FPS | — | 0.5-30.0, caps stream frame rate |
+| Stream scale (%) | — | 1-100, reduces MJPEG bandwidth (API v2) |
+| Stream max FPS | — | 0.5-30.0, caps stream frame rate (API v2) |
 | Monitor function ON | `Modect` | ZM < 1.37 only |
 | Monitor function OFF | `Monitor` | ZM < 1.37 only |
 
@@ -195,7 +214,8 @@ setups.
 ## Migration Checklist
 
 1. Back up your automations, scripts, and dashboard configs
-2. Install ha-zoneminder via HACS (or copy to `custom_components/`)
+2. Install ha-zoneminder via HACS (or copy to `custom_components/`); on ZoneMinder
+   before 1.38, install 0.1.6
 3. Restart Home Assistant — YAML import triggers automatically
 4. Check **Settings > Repairs** for the import confirmation
 5. Go to **Settings > Devices & Services > ZoneMinder > Configure** and review options

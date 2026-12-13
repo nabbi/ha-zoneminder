@@ -2,14 +2,28 @@
 
 ## Compatibility
 
-| ZoneMinder Version | Support Level |
-|--------------------|---------------|
-| 1.38.x             | Tested — full feature set |
-| 1.37.x             | Legacy — attempted support (untested) |
-| 1.36.x             | Legacy — attempted support (untested) |
+| ZoneMinder | Release to use | Tested |
+|---|---|---|
+| master (1.39) | latest | API v2 and API v3 (zm-api) |
+| 1.38.x | latest | API v2 (zm-api doesn't run on 1.38) |
+| 1.37.x, 1.36.x | **0.1.6** | no |
 
-The upstream core integration still targets 1.36+. This custom integration preserves
-that compatibility path but is only actively tested against **ZoneMinder 1.38.0**.
+**On ZoneMinder before 1.38, stay on 0.1.6**, the last release on zm-py (in HACS:
+**Redownload**, then pick `v0.1.6`). 0.2.0 moved to aiozoneminder, which no longer
+handles ZoneMinder before 1.34 (session-cookie login) or the alarm state numbering of
+1.36.16 to 1.36.25, and nothing before 1.38 is tested any more.
+
+Last full test, 2026-12-13: the live suite (`tests/e2e`, write and run-state tests on)
+against ZoneMinder built from source with simulated cameras (a zm-holodeck sandbox).
+
+| ZoneMinder | API | Result |
+|---|---|---|
+| master `ae149fe98` (1.39.61) | v3, zm-api `ec74d22` | 35 passed |
+| master `ae149fe98` (1.39.61) | v2 | 33 passed, 2 skipped (need v3) |
+| `release-1.38` `84fe36230` (1.38.7, after the 1.38.6 tag) | v2 | 31 passed, 4 skipped (need v3) |
+
+Home Assistant 2026.10.4 for the live runs, aiozoneminder `b712f90`. CI runs the unit
+tests on Home Assistant 2026.6 and the latest release.
 
 ZoneMinder 1.37 introduced a new monitor model that split the single `Function` field
 into three independent controls: **Capturing**, **Analysing**, and **Recording**. The
@@ -32,9 +46,31 @@ integration detects the server version and exposes the appropriate entities auto
 | Use SSL | No | `false` | Enable HTTPS |
 | Verify SSL | No | `true` | Verify the server certificate |
 | Path | No | `/zm/` | Web path to ZoneMinder |
-| ZMS path | No | `/zm/cgi-bin/nph-zms` | Path to the ZMS streaming CGI — must match `PATH_ZMS` in ZoneMinder's Paths settings |
-| API | No | Auto | Auto (API v2 when it answers, else API v3), API v2, or API v3 (zm-api). See the README's "API v2 and API v3" |
+| ZMS path | No | `/zm/cgi-bin/nph-zms` | Path to the ZMS streaming CGI (API v2 only) — must match `PATH_ZMS` in ZoneMinder's Paths settings |
+| API | No | Auto | Auto, API v2 or API v3; see [API v2 and API v3](#api-v2-and-api-v3) |
 | zm-api URL | No | — | Only for API v3 on its own address, e.g. `http://zm.local:8080`; empty looks under the path (API v3 also tries the server root) |
+
+### API v2 and API v3
+
+The **API** setting picks how the integration talks to ZoneMinder:
+
+- **Auto** (default): ZoneMinder's API v2 when it answers, else API v3
+  ([zm-api](https://github.com/SteveGilvarry/zm-api)) under the same path (`/zm/api/v3`),
+  or at the zm-api URL when one is given
+- **API v2**: ZoneMinder's own API under the path (`/zm/api`)
+- **API v3**: zm-api only, under the path or at the server root (`/api/v3`). Set the
+  zm-api URL when it runs on its own port (for example `http://zm.local:8080`)
+
+The API found is stored with the entry, so Home Assistant doesn't look again at each
+start; **Reconfigure** looks again. A wrong password stops the search (both APIs check
+the same ZoneMinder users), and API v2 turned off (`OPT_USE_API`) counts as not
+answering. Entries made before this setting are API v2. Entities and their IDs are the
+same on both APIs.
+
+zm-api needs a login even when ZoneMinder's authentication is off, so Auto prefers
+API v2. What API v3 adds: cameras stream zm-api's RTSP or HLS instead of MJPEG
+([Live view on API v3](#live-view-on-api-v3)), and the card's strip shows event frames
+and plays clips.
 
 ### Reconfiguring Connection Settings
 
@@ -53,13 +89,44 @@ After setup, configure integration options via:
 |--------|---------|-------------|
 | Include archived events | `false` | Count archived events in event sensors |
 | Monitored conditions | `all` | Which event time periods to create sensors for (`all`, `hour`, `day`, `week`, `month`) |
-| Stream scale (%) | — | Percentage to scale MJPEG streams (1–100). Reduces bandwidth and CPU |
-| Stream max FPS | — | Cap MJPEG stream frame rate (0.5–30.0 FPS). Reduces bandwidth |
+| Stream scale (%) | — | Percentage to scale MJPEG streams (1–100). Reduces bandwidth and CPU. API v2 only |
+| Stream max FPS | — | Cap MJPEG stream frame rate (0.5–30.0 FPS). Reduces bandwidth. API v2 only |
 | Monitor function ON* | `Modect` | Monitor function when switch is turned on |
 | Monitor function OFF* | `Monitor` | Monitor function when switch is turned off |
 
 *\* ON/OFF function options are only shown on ZoneMinder < 1.37, where the legacy
 monitor function switch is used.*
+
+## Card
+
+The integration installs a dashboard card and loads it on every dashboard. Add it to
+one:
+
+```yaml
+type: custom:zoneminder-card
+```
+
+That shows every ZoneMinder camera live, with a strip underneath covering the last
+24 hours: blue where it recorded, amber where it saw motion. On API v3, hover for a
+frame from that moment and click to play from there; clips play on into the next one,
+at 1×, 4× or 16×. On API v2 the strip shows when events happened, without frames or
+playback (API v2 has no event media the card can play). Cameras ZoneMinder rotates are
+shown upright. Controllable cameras get a pan and tilt pad; releasing a direction
+sends `stop`.
+
+| Option     | Default                | What it does                                         |
+| ---------- | ---------------------- | ---------------------------------------------------- |
+| `entities` | all ZoneMinder cameras | Cameras to show, as entity ids or `{entity, name}`   |
+| `columns`  | fits the width         | Fixed number of columns                              |
+| `hours`    | 24                     | How far back the strip goes, 1 to 168                |
+| `ptz`      | true                   | Show the pan and tilt pad on cameras that support it |
+
+Tab to a strip to use the keyboard: Left and Right move a minute (ten with Shift), Home
+and End jump to the start and to now, Enter plays, and Escape goes back to live.
+
+The card comes from
+[SteveGilvarry/zm-homeassistant](https://github.com/SteveGilvarry/zm-homeassistant)
+(Apache-2.0); its source is in [`card/`](../card/README.md).
 
 ## Migrating from YAML Configuration
 
@@ -87,7 +154,7 @@ After import, remove all ZoneMinder YAML from your `configuration.yaml`:
 
 | Entity | Type | Description |
 |--------|------|-------------|
-| ZoneMinder Availability | Binary sensor | Server connectivity; unavailable when the coordinator cannot reach ZM |
+| ZoneMinder Availability | Binary sensor | On while ZoneMinder's daemons run, off when they're stopped; unavailable when ZoneMinder can't be reached |
 | Run State | Sensor | Current active run state (e.g., "default"); goes unavailable when ZM daemons are stopped |
 | Run State Select | Select | Dropdown to change the active run state; includes built-in `stop` and `restart` options in addition to user-defined states; remains available even when ZM daemons are stopped so you can restart ZM from the UI |
 
@@ -193,8 +260,18 @@ data:
 
 ## Permissions
 
-If ZoneMinder authentication is enabled (`OPT_USE_AUTH`), the configured account
-needs **Edit** permission for **System** to change run states and monitor functions.
+With ZoneMinder authentication on (`OPT_USE_AUTH`), the account needs, on API v2:
+
+| To | Permission |
+|---|---|
+| Read monitors, events and run states | **View** for Monitors, Events and System |
+| Change Function, Capturing/Analysing/Recording, force alarm | **Edit** for Monitors (that monitor) |
+| Change the run state, or stop/restart ZoneMinder | **Edit** for System |
+| Use PTZ | **View** for Control |
+
+Without System view, the run state entities have no states to offer. A change the
+account may not make fails with an error in Home Assistant. On API v3, zm-api checks
+its own permissions for the same user.
 
 ## Live view on API v3
 
@@ -213,6 +290,12 @@ after a restart or reload.
 ## Troubleshooting
 
 ### Stream not loading
+
+On API v3: Home Assistant needs an internal URL (**Settings > System > Network**), and
+the `stream` integration (part of `default_config`). The log names the camera when the
+URL is missing.
+
+On API v2:
 
 - Verify that `PATH_ZMS` in ZoneMinder's **Options > Paths** matches the **ZMS path**
   configured in the integration

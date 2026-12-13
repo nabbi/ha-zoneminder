@@ -1,12 +1,8 @@
 # Documentation
 
-## Guides
-
-- [USAGE.md](USAGE.md) — Setup, configuration, entities, services, and troubleshooting
-- [BREAKING-CHANGES.md](BREAKING-CHANGES.md) — Migration guide from the built-in HA core integration
-
-## Architecture Diagrams
-
-- [architecture.png](architecture.png) — Component and data-flow overview
-- [config-flow.png](config-flow.png) — Config flow and options flow state machine
-- [data-flow.png](data-flow.png) — Coordinator polling and entity update cycle
+- [USAGE.md](USAGE.md): compatibility and tested versions, setup, API v2 and v3, the
+  card, entities, actions, permissions, troubleshooting
+- [BREAKING-CHANGES.md](BREAKING-CHANGES.md): moving from the core integration, and what
+  changed in 0.2.0
+- [ARCHITECTURE.md](ARCHITECTURE.md): components, coordinator data flow, config flow
+  (Mermaid)

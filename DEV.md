@@ -41,7 +41,11 @@ pinned release, a local checkout with uncommitted edits, or any pip requirement.
 
 ```bash
 ./scripts/e2e-holodeck.sh --zm-py local --write
+./scripts/e2e-holodeck.sh --api v3 --write --run-state   # the integration on API v3 (zm-api)
 ```
+
+`--api v2|v3` picks the API the integration's entries use (default v2); `ZM_API_V3_URL`
+sets zm-api's address when it isn't under the ZoneMinder path.
 
 ## Running Tests
 
@@ -88,11 +92,18 @@ ruff format custom_components tests
 tox -e typing
 ```
 
-## Architecture Diagrams
+## The card
 
-Draw.io source files in `docs/` — open with [draw.io](https://app.diagrams.net/) or the
-VS Code extension:
+`card/` is the card's source (Lit, TypeScript, rollup); the built
+`custom_components/zoneminder/www/zoneminder-card.js` is committed so users build
+nothing. After changing the source:
 
-- [Component Architecture](docs/architecture.drawio) — stack overview: HA Core, ha-zoneminder, zm-py, ZoneMinder Server
-- [Coordinator Data Flow](docs/data-flow.drawio) — read/write paths through ZmDataUpdateCoordinator
-- [Config Flow](docs/config-flow.drawio) — user setup, YAML import, reconfigure, and options flow
+```bash
+cd card && npm ci && npm run ship   # builds, then copies into custom_components/zoneminder/www/
+```
+
+More in [card/README.md](card/README.md).
+
+## Architecture
+
+Diagrams (Mermaid, rendered by GitHub) are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
