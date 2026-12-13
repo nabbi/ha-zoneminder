@@ -23,7 +23,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest-homeassistant-custom-component",
+    # Unbounded, pip resolves 0.2.1 (pytest 6), which crashes on Python 3.14.
+    # 0.13.339 is the ha-old tox pin (Home Assistant 2026.6).
+    "pytest-homeassistant-custom-component>=0.13.339",
     "zm-py==0.5.8",  # tests/e2e reads the server through zm-py, independent of the integration
     "PyTurboJPEG",
     "ruff",
