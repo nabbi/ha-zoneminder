@@ -156,7 +156,9 @@ async def test_v3_camera_streams_hls_through_the_proxy(
         f"http://ha.local:8123/api/zoneminder/{mock_config_entry.entry_id}/{secret}"
         "/api/v3/live/1/hls/master.m3u8"
     )
-    client.async_prepare_live.assert_awaited_once_with(1)
+    # HA asks every camera at setup; a live session starts only when the
+    # playlist is fetched (aiozoneminder's async_stream_media).
+    client.async_prepare_live.assert_not_awaited()
 
 
 async def test_v3_camera_prefers_signed_rtsp(

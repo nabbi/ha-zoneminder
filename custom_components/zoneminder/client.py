@@ -31,6 +31,8 @@ from .const import (
     DEFAULT_VERIFY_SSL,
 )
 
+_V3_SUFFIX = "/api/v3"
+
 
 def _origin(data: Mapping[str, Any]) -> str:
     protocol = "https" if data.get(CONF_SSL, DEFAULT_SSL) else "http"
@@ -51,6 +53,9 @@ def v3_urls(data: Mapping[str, Any], *, root: bool = True) -> list[str]:
     False leaves the server root out.
     """
     if url := (data.get(CONF_API_V3_URL) or "").strip().rstrip("/"):
+        # aiozoneminder adds /api/v3 itself: take the base if it was pasted on.
+        if url.lower().endswith(_V3_SUFFIX):
+            url = url[: -len(_V3_SUFFIX)]
         return [url]
     return list(dict.fromkeys([web_url(data), *([_origin(data)] if root else [])]))
 

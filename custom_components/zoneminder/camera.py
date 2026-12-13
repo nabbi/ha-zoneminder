@@ -167,6 +167,11 @@ class ZoneMinderCamera(CoordinatorEntity[ZmDataUpdateCoordinator], MjpegCamera):
         RTSP link when it offers one (Home Assistant's go2rtc turns that into
         WebRTC), else its HLS playlist through the media proxy, which adds the
         bearer token ffmpeg can't send.
+
+        Home Assistant asks this of every camera as it adds it (to pick a
+        WebRTC provider), not only when someone watches, so it starts no live
+        session: the proxy's first playlist request does (aiozoneminder's
+        async_stream_media starts one when zm-api answers 404).
         """
         client = self._zm_client
         if isinstance(client, ZoneMinderLegacyClient):
@@ -177,7 +182,6 @@ class ZoneMinderCamera(CoordinatorEntity[ZmDataUpdateCoordinator], MjpegCamera):
                 return rtsp
             if (path := client.get_live_media_path(self._monitor.id)) is None:
                 return ""
-            await client.async_prepare_live(self._monitor.id)
         except ZMError as err:
             raise HomeAssistantError(f"No stream for {self._monitor.name}: {err}") from err
         entry = self.coordinator.config_entry
