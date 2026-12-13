@@ -61,3 +61,20 @@ def test_urls() -> None:
     given = {**MOCK_ENTRY_DATA, CONF_API_V3_URL: " http://zm.example.com:8080/ "}
     assert v3_urls(given) == ["http://zm.example.com:8080"]
     assert v3_urls({**MOCK_ENTRY_DATA, CONF_API_V3_URL: ""}) == v3_urls(MOCK_ENTRY_DATA)
+
+
+def test_v3_url_with_api_suffix() -> None:
+    """A zm-api URL given with /api/v3 on the end is cut back to its base.
+
+    aiozoneminder adds /api/v3 itself; left on, the login went to
+    /zm/api/v3/api/v3/auth/login, answered 404, and setup said cannot_connect.
+    """
+    for given in (
+        "https://nvr.example.com/zm/api/v3/",
+        "https://nvr.example.com/zm/api/v3",
+        "https://nvr.example.com/zm/API/V3/",
+    ):
+        data = {**MOCK_ENTRY_DATA, CONF_API_V3_URL: given}
+        assert v3_urls(data) == ["https://nvr.example.com/zm"]
+    root = {**MOCK_ENTRY_DATA, CONF_API_V3_URL: "http://zm.example.com:8080/api/v3"}
+    assert v3_urls(root) == ["http://zm.example.com:8080"]
